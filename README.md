@@ -39,6 +39,11 @@ Because these formats support thousands of devices across multiple manufacturers
 
 Contributions are welcome. If you find a file that this library fails to parse correctly or want to request a feature or suggest a change, feel free to open an issue!
 
+> **NOTE** > I will not accept any PRs that includes an AI agent as a contributer.
+> I strongly believe in keeping the domain-knowledge of the library in human hands.
+> That being said, a PR that _suggests_ a code change (without an actual agent contribution) is fine as long as I don't feel the obligation to include said code.
+> (i.e. I want the ability to review, potentially personally modify and accept a PR without an AI agent being part of this repository.)
+
 ## License
 
 This project is dual-licensed under:
