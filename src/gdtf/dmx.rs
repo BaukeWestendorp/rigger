@@ -33,7 +33,7 @@ pub struct DmxMode {
     ft_macros: Vec<FtMacro>,
     ft_macros_by_name: HashMap<Name, usize>,
 
-    max_channel_offset: u32,
+    dmx_footprint: u32,
 }
 
 impl DmxMode {
@@ -122,8 +122,8 @@ impl DmxMode {
             .channel_function(cf_path.channel_function_name())
     }
 
-    pub fn max_channel_offset(&self) -> u32 {
-        self.max_channel_offset
+    pub fn dmx_footprint(&self) -> u32 {
+        self.dmx_footprint
     }
 }
 
@@ -159,19 +159,19 @@ impl<'src> bundle::FromBundle<'src> for DmxMode {
         let ft_macros_by_name: HashMap<Name, usize> =
             ft_macros.iter().enumerate().map(|(ix, ftm)| (ftm.name().clone(), ix)).collect();
 
-        let mut max_channel_offset = 0;
+        let mut dmx_footprint = 0;
         for dmx_channel in &dmx_channels {
             match dmx_channel.offset() {
                 DmxOffset::Physical(offsets) => {
                     let offset = offsets.iter().map(|o| o.saturating_sub(1)).max().unwrap_or(0);
-                    max_channel_offset = u32::max(max_channel_offset, offset)
+                    dmx_footprint = u32::max(dmx_footprint, offset)
                 }
                 DmxOffset::Virtual => {
                     let Some(geometry) = geometry else { continue };
 
-                    find_max_offset(&mut max_channel_offset, geometry);
+                    find_max_offset(&mut dmx_footprint, geometry);
 
-                    fn find_max_offset(max_channel_offset: &mut u32, geometry: &Geometry) {
+                    fn find_max_offset(dmx_footprint: &mut u32, geometry: &Geometry) {
                         match geometry {
                             Geometry::GeometryReference(reference_geometry) => {
                                 if reference_geometry.breaks().len() > 1 {
@@ -191,11 +191,11 @@ impl<'src> bundle::FromBundle<'src> for DmxMode {
                                     None => 0,
                                 };
 
-                                *max_channel_offset = u32::max(*max_channel_offset, offset);
+                                *dmx_footprint = u32::max(*dmx_footprint, offset);
                             }
                             other_geometry => {
                                 for child_geometry in other_geometry.children() {
-                                    find_max_offset(max_channel_offset, child_geometry);
+                                    find_max_offset(dmx_footprint, child_geometry);
                                 }
                             }
                         }
@@ -232,7 +232,7 @@ impl<'src> bundle::FromBundle<'src> for DmxMode {
             ft_macros,
             ft_macros_by_name,
 
-            max_channel_offset,
+            dmx_footprint,
         }
     }
 }
