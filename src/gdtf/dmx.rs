@@ -27,7 +27,7 @@ pub struct DmxMode {
 
     dmx_channels: Vec<DmxChannel>,
     dmx_channels_by_name: HashMap<Name, usize>,
-    dmx_channels_by_geometry: HashMap<Name, usize>,
+    dmx_channels_by_geometry: HashMap<Name, Vec<usize>>,
     relations: Vec<Relation>,
     relations_by_name: HashMap<Name, usize>,
     ft_macros: Vec<FtMacro>,
@@ -63,9 +63,15 @@ impl DmxMode {
         self.dmx_channels.get(*ix)
     }
 
-    pub fn dmx_channel_by_geometry(&self, geometry_name: &Name) -> Option<&DmxChannel> {
-        let ix = self.dmx_channels_by_geometry.get(geometry_name)?;
-        self.dmx_channels.get(*ix)
+    pub fn dmx_channels_by_geometry(
+        &self,
+        geometry_name: &Name,
+    ) -> impl Iterator<Item = &DmxChannel> {
+        self.dmx_channels_by_geometry
+            .get(geometry_name)
+            .into_iter()
+            .flatten()
+            .filter_map(|&ix| self.dmx_channels.get(ix))
     }
 
     pub fn relations(&self) -> &[Relation] {
@@ -139,11 +145,10 @@ impl<'src> bundle::FromBundle<'src> for DmxMode {
             .collect();
         let dmx_channels_by_name: HashMap<Name, usize> =
             dmx_channels.iter().enumerate().map(|(ix, dc)| (dc.name().clone(), ix)).collect();
-        let dmx_channels_by_geometry: HashMap<Name, usize> = dmx_channels
-            .iter()
-            .enumerate()
-            .map(|(ix, dc)| (dc.geometry_name().clone(), ix))
-            .collect();
+        let mut dmx_channels_by_geometry = HashMap::<Name, Vec<usize>>::new();
+        for (ix, dc) in dmx_channels.iter().enumerate() {
+            dmx_channels_by_geometry.entry(dc.geometry_name().clone()).or_default().push(ix);
+        }
         let relations: Vec<Relation> = source
             .relations
             .iter()
