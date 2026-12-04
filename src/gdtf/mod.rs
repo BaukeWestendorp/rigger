@@ -629,6 +629,14 @@ impl std::fmt::Display for Name {
     }
 }
 
+impl std::str::FromStr for Name {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(Name::new(s.to_string()))
+    }
+}
+
 pub(crate) fn parse_optional_name(s: Option<&str>) -> Option<Name> {
     let name = s.as_ref().map(|s| s.trim());
     match &name {
