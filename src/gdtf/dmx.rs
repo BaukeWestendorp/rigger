@@ -1307,6 +1307,18 @@ pub enum DmxOffset {
     Virtual,
 }
 
+impl DmxOffset {
+    #[inline(always)]
+    pub fn is_physical(&self) -> bool {
+        matches!(self, Self::Physical(_))
+    }
+
+    #[inline(always)]
+    pub fn is_virtual(&self) -> bool {
+        matches!(self, Self::Virtual)
+    }
+}
+
 impl str::FromStr for DmxOffset {
     type Err = ();
 
