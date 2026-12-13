@@ -165,45 +165,68 @@ impl<'src> bundle::FromBundle<'src> for DmxMode {
             ft_macros.iter().enumerate().map(|(ix, ftm)| (ftm.name().clone(), ix)).collect();
 
         let mut dmx_footprint = 0;
+
         for dmx_channel in &dmx_channels {
-            match dmx_channel.offset() {
-                DmxOffset::Physical(offsets) => {
-                    let offset = offsets.iter().map(|o| o.saturating_sub(1)).max().unwrap_or(0);
-                    dmx_footprint = u32::max(dmx_footprint, offset)
-                }
-                DmxOffset::Virtual => {
-                    let Some(geometry) = geometry else { continue };
+            if let DmxOffset::Physical(offsets) = dmx_channel.offset() {
+                let max_offset = offsets.iter().copied().max().unwrap_or(0);
+                dmx_footprint = u32::max(dmx_footprint, max_offset);
+            }
+        }
 
-                    find_max_offset(&mut dmx_footprint, geometry);
+        if let Some(root_geometry) = geometry {
+            find_reference_footprint(&mut dmx_footprint, root_geometry, 0, &dmx_channels);
+        }
 
-                    fn find_max_offset(dmx_footprint: &mut u32, geometry: &Geometry) {
-                        match geometry {
-                            Geometry::GeometryReference(reference_geometry) => {
-                                if reference_geometry.breaks().len() > 1 {
-                                    log::warn!("Multiple breaks not yet supported");
-                                }
+        fn find_reference_footprint(
+            dmx_footprint: &mut u32,
+            geometry: &Geometry,
+            base_offset: u32,
+            dmx_channels: &[DmxChannel],
+        ) {
+            match geometry {
+                Geometry::GeometryReference(reference_geometry) => {
+                    if reference_geometry.breaks().len() > 1 {
+                        log::warn!("Multiple breaks not yet supported");
+                    }
 
-                                let offset = match reference_geometry.breaks().first() {
-                                    Some(offset) => match offset.absolute().checked_sub_signed(1) {
-                                        Some(offset) => offset,
-                                        None => {
-                                            log::warn!(
-                                                "Found a DMX break offset of 0, while the minimum is 1"
-                                            );
-                                            0
-                                        }
-                                    },
-                                    None => 0,
-                                };
-
-                                *dmx_footprint = u32::max(*dmx_footprint, offset);
+                    let break_offset = match reference_geometry.breaks().first() {
+                        Some(offset) => match offset.absolute().checked_sub_signed(1) {
+                            Some(offset) => offset,
+                            None => {
+                                log::warn!("Found a DMX break offset of 0, while the minimum is 1");
+                                0
                             }
-                            other_geometry => {
-                                for child_geometry in other_geometry.children() {
-                                    find_max_offset(dmx_footprint, child_geometry);
-                                }
-                            }
+                        },
+                        None => 0,
+                    };
+
+                    let total_base = base_offset + break_offset;
+                    let target_name = reference_geometry.name();
+
+                    let mut found_channel = false;
+                    for dmx_channel in dmx_channels {
+                        if dmx_channel.geometry_name() != target_name {
+                            continue;
                         }
+                        if let DmxOffset::Physical(offsets) = dmx_channel.offset() {
+                            found_channel = true;
+                            let max_offset = offsets.iter().copied().max().unwrap_or(0);
+                            *dmx_footprint = u32::max(*dmx_footprint, total_base + max_offset);
+                        }
+                    }
+
+                    if !found_channel {
+                        *dmx_footprint = u32::max(*dmx_footprint, total_base);
+                    }
+                }
+                other_geometry => {
+                    for child_geometry in other_geometry.children() {
+                        find_reference_footprint(
+                            dmx_footprint,
+                            child_geometry,
+                            base_offset,
+                            dmx_channels,
+                        );
                     }
                 }
             }
